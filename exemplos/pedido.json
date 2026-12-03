@@ -1,0 +1,54 @@
+{
+  "issuer": {
+    "cnpj": "11.222.333/0001-81",
+    "name": "Empresa Exemplo Ltda",
+    "tradeName": "Loja Exemplo",
+    "stateRegistration": "123456789012",
+    "address": {
+      "street": "Rua das Amostras",
+      "number": "100",
+      "complement": "Sala 2",
+      "district": "Centro",
+      "cityCode": "3550308",
+      "city": "São Paulo",
+      "state": "SP",
+      "zipCode": "01001-000",
+      "phone": "(11) 4000-0000"
+    }
+  },
+  "recipient": {
+    "cnpj": "99.999.999/0001-91",
+    "name": "Cliente Exemplo Comércio Ltda",
+    "email": "compras@cliente.exemplo.com",
+    "address": {
+      "street": "Avenida dos Testes",
+      "number": "2000",
+      "district": "Jardim Modelo",
+      "cityCode": "3509502",
+      "city": "Campinas",
+      "state": "SP",
+      "zipCode": "13010-000"
+    }
+  },
+  "items": [
+    {
+      "code": "CAP-001",
+      "description": "Capa de celular modelo A",
+      "ncm": "39269090",
+      "unit": "UN",
+      "quantity": 2,
+      "unitPrice": 39.9
+    },
+    {
+      "code": "CAB-010",
+      "description": "Cabo USB-C 1 metro",
+      "ncm": "85444200",
+      "unit": "UN",
+      "quantity": 3,
+      "unitPrice": 24.5,
+      "discount": 3.5
+    }
+  ],
+  "payments": [{ "method": "15", "amount": 149.8 }],
+  "additionalInfo": "Documento emitido por ME ou EPP optante pelo Simples Nacional. Não gera direito a crédito fiscal de IPI."
+}
