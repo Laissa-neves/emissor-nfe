@@ -1,0 +1,34 @@
+{
+  "name": "emissor-nfe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Emissão de NF-e modelo 55 em homologação: XML, validação XSD, assinatura digital, envio à SEFAZ e DANFE",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "cert:teste": "tsx scripts/generate-test-certificate.ts"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "node-forge": "^1.4.4",
+    "pdfkit": "^0.21.0",
+    "xml-crypto": "^6.4.0",
+    "xmllint-wasm": "^5.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.7",
+    "@types/node-forge": "^1.3.14",
+    "@types/pdfkit": "^0.17.7",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
