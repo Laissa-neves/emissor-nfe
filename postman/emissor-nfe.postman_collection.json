@@ -1,0 +1,219 @@
+{
+  "info": {
+    "name": "Emissor NF-e",
+    "description": "Requisições para testar a emissão em modo simulado, na ordem de uso. A emissão guarda a chave de acesso, usada nas consultas seguintes. Todos os dados são fictícios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Emitir NF-e",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/nfe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"issuer\": {\n    \"cnpj\": \"11.222.333/0001-81\",\n    \"name\": \"Empresa Exemplo Ltda\",\n    \"tradeName\": \"Loja Exemplo\",\n    \"stateRegistration\": \"123456789012\",\n    \"address\": {\n      \"street\": \"Rua das Amostras\",\n      \"number\": \"100\",\n      \"complement\": \"Sala 2\",\n      \"district\": \"Centro\",\n      \"cityCode\": \"3550308\",\n      \"city\": \"São Paulo\",\n      \"state\": \"SP\",\n      \"zipCode\": \"01001-000\",\n      \"phone\": \"(11) 4000-0000\"\n    }\n  },\n  \"recipient\": {\n    \"cnpj\": \"99.999.999/0001-91\",\n    \"name\": \"Cliente Exemplo Comércio Ltda\",\n    \"email\": \"compras@cliente.exemplo.com\",\n    \"address\": {\n      \"street\": \"Avenida dos Testes\",\n      \"number\": \"2000\",\n      \"district\": \"Jardim Modelo\",\n      \"cityCode\": \"3509502\",\n      \"city\": \"Campinas\",\n      \"state\": \"SP\",\n      \"zipCode\": \"13010-000\"\n    }\n  },\n  \"items\": [\n    {\n      \"code\": \"CAP-001\",\n      \"description\": \"Capa de celular modelo A\",\n      \"ncm\": \"39269090\",\n      \"unit\": \"UN\",\n      \"quantity\": 2,\n      \"unitPrice\": 39.9\n    },\n    {\n      \"code\": \"CAB-010\",\n      \"description\": \"Cabo USB-C 1 metro\",\n      \"ncm\": \"85444200\",\n      \"unit\": \"UN\",\n      \"quantity\": 3,\n      \"unitPrice\": 24.5,\n      \"discount\": 3.5\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"15\",\n      \"amount\": 149.8\n    }\n  ],\n  \"additionalInfo\": \"Documento emitido por ME ou EPP optante pelo Simples Nacional. Não gera direito a crédito fiscal de IPI.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('accessKey', pm.response.json().accessKey);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar nota",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/nfe/{{accessKey}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe",
+            "{{accessKey}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Baixar XML autorizado",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/nfe/{{accessKey}}/xml",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe",
+            "{{accessKey}}",
+            "xml"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Baixar DANFE",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/nfe/{{accessKey}}/danfe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe",
+            "{{accessKey}}",
+            "danfe"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Emitir com número repetido (rejeição 539)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/nfe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"issuer\": {\n    \"cnpj\": \"11.222.333/0001-81\",\n    \"name\": \"Empresa Exemplo Ltda\",\n    \"tradeName\": \"Loja Exemplo\",\n    \"stateRegistration\": \"123456789012\",\n    \"address\": {\n      \"street\": \"Rua das Amostras\",\n      \"number\": \"100\",\n      \"complement\": \"Sala 2\",\n      \"district\": \"Centro\",\n      \"cityCode\": \"3550308\",\n      \"city\": \"São Paulo\",\n      \"state\": \"SP\",\n      \"zipCode\": \"01001-000\",\n      \"phone\": \"(11) 4000-0000\"\n    }\n  },\n  \"recipient\": {\n    \"cnpj\": \"99.999.999/0001-91\",\n    \"name\": \"Cliente Exemplo Comércio Ltda\",\n    \"email\": \"compras@cliente.exemplo.com\",\n    \"address\": {\n      \"street\": \"Avenida dos Testes\",\n      \"number\": \"2000\",\n      \"district\": \"Jardim Modelo\",\n      \"cityCode\": \"3509502\",\n      \"city\": \"Campinas\",\n      \"state\": \"SP\",\n      \"zipCode\": \"13010-000\"\n    }\n  },\n  \"items\": [\n    {\n      \"code\": \"CAP-001\",\n      \"description\": \"Capa de celular modelo A\",\n      \"ncm\": \"39269090\",\n      \"unit\": \"UN\",\n      \"quantity\": 2,\n      \"unitPrice\": 39.9\n    },\n    {\n      \"code\": \"CAB-010\",\n      \"description\": \"Cabo USB-C 1 metro\",\n      \"ncm\": \"85444200\",\n      \"unit\": \"UN\",\n      \"quantity\": 3,\n      \"unitPrice\": 24.5,\n      \"discount\": 3.5\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"15\",\n      \"amount\": 149.8\n    }\n  ],\n  \"additionalInfo\": \"Documento emitido por ME ou EPP optante pelo Simples Nacional. Não gera direito a crédito fiscal de IPI.\",\n  \"number\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Emitir em produção (recusado)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/nfe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"environment\": 1,\n  \"issuer\": {\n    \"cnpj\": \"11.222.333/0001-81\",\n    \"name\": \"Empresa Exemplo Ltda\",\n    \"tradeName\": \"Loja Exemplo\",\n    \"stateRegistration\": \"123456789012\",\n    \"address\": {\n      \"street\": \"Rua das Amostras\",\n      \"number\": \"100\",\n      \"complement\": \"Sala 2\",\n      \"district\": \"Centro\",\n      \"cityCode\": \"3550308\",\n      \"city\": \"São Paulo\",\n      \"state\": \"SP\",\n      \"zipCode\": \"01001-000\",\n      \"phone\": \"(11) 4000-0000\"\n    }\n  },\n  \"recipient\": {\n    \"cnpj\": \"99.999.999/0001-91\",\n    \"name\": \"Cliente Exemplo Comércio Ltda\",\n    \"email\": \"compras@cliente.exemplo.com\",\n    \"address\": {\n      \"street\": \"Avenida dos Testes\",\n      \"number\": \"2000\",\n      \"district\": \"Jardim Modelo\",\n      \"cityCode\": \"3509502\",\n      \"city\": \"Campinas\",\n      \"state\": \"SP\",\n      \"zipCode\": \"13010-000\"\n    }\n  },\n  \"items\": [\n    {\n      \"code\": \"CAP-001\",\n      \"description\": \"Capa de celular modelo A\",\n      \"ncm\": \"39269090\",\n      \"unit\": \"UN\",\n      \"quantity\": 2,\n      \"unitPrice\": 39.9\n    },\n    {\n      \"code\": \"CAB-010\",\n      \"description\": \"Cabo USB-C 1 metro\",\n      \"ncm\": \"85444200\",\n      \"unit\": \"UN\",\n      \"quantity\": 3,\n      \"unitPrice\": 24.5,\n      \"discount\": 3.5\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"15\",\n      \"amount\": 149.8\n    }\n  ],\n  \"additionalInfo\": \"Documento emitido por ME ou EPP optante pelo Simples Nacional. Não gera direito a crédito fiscal de IPI.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Emitir com pagamento errado (recusado)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/nfe",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nfe"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"issuer\": {\n    \"cnpj\": \"11.222.333/0001-81\",\n    \"name\": \"Empresa Exemplo Ltda\",\n    \"tradeName\": \"Loja Exemplo\",\n    \"stateRegistration\": \"123456789012\",\n    \"address\": {\n      \"street\": \"Rua das Amostras\",\n      \"number\": \"100\",\n      \"complement\": \"Sala 2\",\n      \"district\": \"Centro\",\n      \"cityCode\": \"3550308\",\n      \"city\": \"São Paulo\",\n      \"state\": \"SP\",\n      \"zipCode\": \"01001-000\",\n      \"phone\": \"(11) 4000-0000\"\n    }\n  },\n  \"recipient\": {\n    \"cnpj\": \"99.999.999/0001-91\",\n    \"name\": \"Cliente Exemplo Comércio Ltda\",\n    \"email\": \"compras@cliente.exemplo.com\",\n    \"address\": {\n      \"street\": \"Avenida dos Testes\",\n      \"number\": \"2000\",\n      \"district\": \"Jardim Modelo\",\n      \"cityCode\": \"3509502\",\n      \"city\": \"Campinas\",\n      \"state\": \"SP\",\n      \"zipCode\": \"13010-000\"\n    }\n  },\n  \"items\": [\n    {\n      \"code\": \"CAP-001\",\n      \"description\": \"Capa de celular modelo A\",\n      \"ncm\": \"39269090\",\n      \"unit\": \"UN\",\n      \"quantity\": 2,\n      \"unitPrice\": 39.9\n    },\n    {\n      \"code\": \"CAB-010\",\n      \"description\": \"Cabo USB-C 1 metro\",\n      \"ncm\": \"85444200\",\n      \"unit\": \"UN\",\n      \"quantity\": 3,\n      \"unitPrice\": 24.5,\n      \"discount\": 3.5\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"01\",\n      \"amount\": 10\n    }\n  ],\n  \"additionalInfo\": \"Documento emitido por ME ou EPP optante pelo Simples Nacional. Não gera direito a crédito fiscal de IPI.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessKey",
+      "value": ""
+    }
+  ]
+}
