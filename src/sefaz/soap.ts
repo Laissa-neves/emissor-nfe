@@ -39,7 +39,8 @@ export function parseAuthorizationResponse(soapXml: string): AuthorizationResult
   }
 
   const statusCode = Number(text(prot, 'cStat'));
-  const authorized = statusCode === 100;
+  // 100 = autorizado; 150 = autorizado fora do prazo
+  const authorized = statusCode === 100 || statusCode === 150;
   return {
     authorized,
     statusCode,

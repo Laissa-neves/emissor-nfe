@@ -7,6 +7,9 @@ import { XsdValidator } from '../xsd/validator';
 import { buildNfe, OrderError } from './builder';
 import { orderSchema } from './order';
 
+const MAX_NUMBER = 999_999_999;
+const PENDING_STATUS = [103, 105];
+
 export class IssueError extends Error {
   constructor(
     message: string,
@@ -54,6 +57,7 @@ export class NfeIssuer {
 
     const series = order.series ?? 1;
     const number = order.number ?? (await store.lastNumber(order.issuer.cnpj, series)) + 1;
+    if (number > MAX_NUMBER) throw new IssueError(`a numeração da série ${series} chegou ao fim`, 422);
 
     let built: ReturnType<typeof buildNfe>;
     try {
@@ -74,8 +78,20 @@ export class NfeIssuer {
     try {
       result = await sefaz.authorize(signedXml);
     } catch (error) {
-      if (error instanceof SefazError) throw new IssueError(`falha ao enviar à SEFAZ: ${error.message}`, 502);
+      // sem resposta, não dá para saber se a nota foi autorizada: a chave vai junto para quem chamou conferir
+      if (error instanceof SefazError) {
+        throw new IssueError(`falha ao enviar à SEFAZ: ${error.message}`, 502, { accessKey: built.data.accessKey });
+      }
       throw error;
+    }
+
+    // 103 e 105: a SEFAZ ficou com o lote e a resposta só sai na consulta do recibo, que este projeto não faz
+    if (PENDING_STATUS.includes(result.statusCode)) {
+      throw new IssueError('a SEFAZ recebeu a nota e ainda não respondeu se autorizou', 502, {
+        accessKey: built.data.accessKey,
+        cStat: result.statusCode,
+        xMotivo: result.reason,
+      });
     }
 
     if (!result.authorized || !result.protocol || !result.protocolXml) {
