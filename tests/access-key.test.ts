@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAccessKey, checkDigit, isValidAccessKey, randomCode } from '../src/nfe/access-key';
+import { buildAccessKey, checkDigit, isAllowedCode, isValidAccessKey, randomCode } from '../src/nfe/access-key';
 import { isValidCnpj, isValidCpf } from '../src/nfe/documents';
 
 const parts = {
@@ -43,6 +43,17 @@ describe('chave de acesso', () => {
       expect(code).toMatch(/^\d{8}$/);
       expect(Number(code)).not.toBe(7);
     }
+  });
+
+  it('recusa código igual ao número da nota, repetido ou em sequência', () => {
+    expect(isAllowedCode('48271935', 42)).toBe(true);
+    expect(isAllowedCode('00000042', 42)).toBe(false);
+    expect(isAllowedCode('00000000', 42)).toBe(false);
+    expect(isAllowedCode('77777777', 42)).toBe(false);
+    expect(isAllowedCode('12345678', 42)).toBe(false);
+    expect(isAllowedCode('01234567', 42)).toBe(false);
+    expect(isAllowedCode('90123456', 42)).toBe(false);
+    expect(isAllowedCode('1234', 42)).toBe(false);
   });
 });
 

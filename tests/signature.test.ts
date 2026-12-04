@@ -12,7 +12,7 @@ let signed: string;
 
 beforeAll(() => {
   certificate = testCertificate();
-  unsigned = buildNfe(sampleOrder(), { series: 1, number: 1, now: FIXED_DATE, code: '12345678' }).xml;
+  unsigned = buildNfe(sampleOrder(), { series: 1, number: 1, now: FIXED_DATE, code: '48271935' }).xml;
   signed = signNfe(unsigned, certificate);
 });
 
@@ -36,7 +36,7 @@ describe('assinatura digital', () => {
     expect(signed).toMatch(/<\/Signature><\/NFe>$/);
     expect(signed).toContain('<CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>');
     expect(signed).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
-    expect(signed).toContain('<Reference URI="#NFe35261211222333000181550010000000011123456788">');
+    expect(signed).toContain('<Reference URI="#NFe35261211222333000181550010000000011482719353">');
     expect(signed).toContain(
       '<Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>' +
         '<Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/></Transforms>',

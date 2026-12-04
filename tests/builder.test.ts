@@ -4,18 +4,18 @@ import { buildNfe, formatDateTime, HOMOLOGATION_RECIPIENT_NAME, OrderError } fro
 import { orderSchema } from '../src/nfe/order';
 import { FIXED_DATE, sampleInput, sampleOrder } from './helpers';
 
-const options = { series: 1, number: 42, now: FIXED_DATE, code: '12345678' };
+const options = { series: 1, number: 42, now: FIXED_DATE, code: '48271935' };
 
 describe('geração do XML', () => {
   it('monta a NF-e modelo 55 com a chave de acesso no Id', () => {
     const { xml, data } = buildNfe(sampleOrder(), options);
 
-    expect(data.accessKey).toBe('35261211222333000181550010000000421123456780');
+    expect(data.accessKey).toBe('35261211222333000181550010000000421482719356');
     expect(isValidAccessKey(data.accessKey)).toBe(true);
-    expect(xml).toMatch(/^<NFe xmlns="http:\/\/www\.portalfiscal\.inf\.br\/nfe"><infNFe versao="4\.00" Id="NFe35261211222333000181550010000000421123456780">/);
+    expect(xml).toMatch(/^<NFe xmlns="http:\/\/www\.portalfiscal\.inf\.br\/nfe"><infNFe versao="4\.00" Id="NFe35261211222333000181550010000000421482719356">/);
     expect(xml).toContain('<mod>55</mod><serie>1</serie><nNF>42</nNF><dhEmi>2026-12-01T12:30:00-03:00</dhEmi>');
-    expect(xml).toContain('<cNF>12345678</cNF>');
-    expect(xml).toContain('<cDV>0</cDV>');
+    expect(xml).toContain('<cNF>48271935</cNF>');
+    expect(xml).toContain('<cDV>6</cDV>');
     expect(xml).toContain('<emit><CNPJ>11222333000181</CNPJ><xNome>Empresa Exemplo Ltda</xNome>');
   });
 
@@ -89,6 +89,45 @@ describe('geração do XML', () => {
     expect(() => buildNfe(wrongCfop, options)).toThrow('CFOP 6102');
   });
 
+  it('calcula o valor do item dos mesmos números de 4 casas que vão no XML', () => {
+    const order = sampleOrder((input) => {
+      input.items = [
+        { code: 'A', description: 'Item fracionado', ncm: '39269090', unit: 'KG', quantity: 1.2345, unitPrice: 3.3333 },
+        // 3 x 0,335 = 1,005: com ponto flutuante vira 1,00
+        { code: 'B', description: 'Item de meio centavo', ncm: '39269090', unit: 'UN', quantity: 3, unitPrice: 0.335 },
+      ];
+      input.payments = [{ method: '01', amount: 5.12 }];
+    });
+    const { xml, data } = buildNfe(order, options);
+
+    expect(xml).toContain('<qCom>1.2345</qCom><vUnCom>3.3333</vUnCom><vProd>4.11</vProd>');
+    expect(xml).toContain('<qCom>3.0000</qCom><vUnCom>0.3350</vUnCom><vProd>1.01</vProd>');
+    expect(data.totals).toEqual({ products: 5.12, discount: 0, invoice: 5.12 });
+  });
+
+  it('recusa item que não chega a um centavo', () => {
+    const order = sampleOrder((input) => {
+      input.items[0].quantity = 0.0001;
+      input.items[0].unitPrice = 0.01;
+    });
+
+    expect(() => buildNfe(order, options)).toThrow('valor do item CAP-001 menor que um centavo');
+  });
+
+  it('marca consumidor final pela inscrição estadual, a não ser que o pedido diga', () => {
+    const withRegistration = sampleOrder((input) => {
+      input.recipient.stateRegistration = '110042490114';
+    });
+    const finalWithRegistration = sampleOrder((input) => {
+      input.recipient.stateRegistration = '110042490114';
+      input.recipient.finalConsumer = true;
+    });
+
+    expect(buildNfe(sampleOrder(), options).xml).toContain('<indFinal>1</indFinal>');
+    expect(buildNfe(withRegistration, options).xml).toContain('<indFinal>0</indFinal>');
+    expect(buildNfe(finalWithRegistration, options).xml).toContain('<indFinal>1</indFinal>');
+  });
+
   it('formata a data no horário de Brasília', () => {
     expect(formatDateTime(new Date('2026-01-01T01:00:00Z'))).toBe('2025-12-31T22:00:00-03:00');
   });
@@ -104,6 +143,21 @@ describe('validação do pedido', () => {
     expect(orderSchema.safeParse(badCnpj).success).toBe(false);
     expect(orderSchema.safeParse(noItems).success).toBe(false);
     expect(orderSchema.safeParse(production).success).toBe(false);
+  });
+
+  it('recusa mais casas decimais do que o XML leva', () => {
+    const errors = (change: (input: ReturnType<typeof sampleInput>) => void) => {
+      const input = sampleInput();
+      change(input);
+      const result = orderSchema.safeParse(input);
+      return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    };
+
+    expect(errors((i) => (i.items[0].quantity = 1.23456))).toEqual(['items.0.quantity: quantidade com no máximo 4 casas decimais']);
+    expect(errors((i) => (i.items[0].unitPrice = 0.00001))).toEqual(['items.0.unitPrice: preço unitário com no máximo 4 casas decimais']);
+    expect(errors((i) => (i.items[1].discount = 0.005))).toEqual(['items.1.discount: valor com no máximo 2 casas decimais']);
+    expect(errors((i) => (i.payments[0].amount = 149.805))).toEqual(['payments.0.amount: valor com no máximo 2 casas decimais']);
+    expect(errors((i) => (i.items[0].unitPrice = 39.9))).toEqual([]);
   });
 
   it('exige cnpj ou cpf do destinatário, nunca os dois', () => {

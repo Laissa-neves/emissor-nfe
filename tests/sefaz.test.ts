@@ -4,7 +4,8 @@ import { HomologationSefaz } from '../src/sefaz/homologation';
 import { SimulatedSefaz } from '../src/sefaz/simulated';
 import { buildAuthorizationEnvelope, buildNfeProc, parseAuthorizationResponse } from '../src/sefaz/soap';
 import { Certificate } from '../src/signature/certificate';
-import { verifyNfeSignature } from '../src/signature/signer';
+import { buildNfe } from '../src/nfe/builder';
+import { signNfe, verifyNfeSignature } from '../src/signature/signer';
 import { XmllintValidator } from '../src/xsd/validator';
 import { FIXED_DATE, sampleOrder, signedSample, testCertificate } from './helpers';
 
@@ -54,6 +55,13 @@ describe('SEFAZ simulada', () => {
     const result = await build().authorize(signed.replace('<CFOP>5102</CFOP>', ''));
 
     expect(result).toMatchObject({ authorized: false, statusCode: 225 });
+  });
+
+  it('rejeita nota marcada como produção', async () => {
+    const { xml } = buildNfe(sampleOrder(), { series: 1, number: 1, now: FIXED_DATE });
+    const production = signNfe(xml.replace('<tpAmb>2</tpAmb>', '<tpAmb>1</tpAmb>'), certificate);
+
+    expect(await build().authorize(production)).toMatchObject({ authorized: false, statusCode: 252 });
   });
 
   it('rejeita XML adulterado depois da assinatura', async () => {
@@ -130,6 +138,13 @@ describe('leitura da resposta da SEFAZ', () => {
     expect(document.documentElement?.localName).toBe('nfeProc');
     expect(document.getElementsByTagName('nProt')[0].textContent).toBe('135260000012345');
     expect(verifyNfeSignature(/<NFe .*<\/NFe>/.exec(proc)![0]).valid).toBe(true);
+  });
+
+  it('trata 150, autorizado fora do prazo, como autorização', () => {
+    const result = parseAuthorizationResponse(soapResponse(protocol(150, 'Autorizado o uso da NF-e, autorização fora de prazo', '135260000012346')));
+
+    expect(result).toMatchObject({ authorized: true, statusCode: 150, protocol: '135260000012346' });
+    expect(result.protocolXml).toContain('<cStat>150</cStat>');
   });
 
   it('lê a rejeição da nota', () => {

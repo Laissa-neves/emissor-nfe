@@ -90,6 +90,28 @@ describe('POST /nfe', () => {
     expect((await request(app).get(`/nfe/${response.body.accessKey}`)).status).toBe(404);
   });
 
+  it('responde 502 quando a SEFAZ fica com o lote e não devolve o resultado', async () => {
+    const pending: SefazClient = {
+      name: 'assíncrona',
+      authorize: async () => ({ authorized: false, statusCode: 103, reason: 'Lote recebido com sucesso' }),
+    };
+    const response = await request(build(pending)).post('/nfe').send(sampleInput());
+
+    expect(response.status).toBe(502);
+    expect(response.body).toMatchObject({ error: 'a SEFAZ recebeu a nota e ainda não respondeu se autorizou', cStat: 103 });
+    expect(response.body.accessKey).toMatch(/^\d{44}$/);
+  });
+
+  it('recusa a emissão quando a numeração da série acabou', async () => {
+    const store = new MemoryStore();
+    store.lastNumber = async () => 999_999_999;
+    const app = createApp({ store, validator, sefaz: new SimulatedSefaz(validator), certificate });
+    const response = await request(app).post('/nfe').send(sampleInput());
+
+    expect(response.status).toBe(422);
+    expect(response.body.error).toBe('a numeração da série 1 chegou ao fim');
+  });
+
   it('responde 502 quando a SEFAZ está fora do ar', async () => {
     const offline: SefazClient = {
       name: 'fora do ar',
@@ -101,6 +123,8 @@ describe('POST /nfe', () => {
 
     expect(response.status).toBe(502);
     expect(response.body.error).toContain('tempo esgotado');
+    // sem resposta não se sabe o que aconteceu com a nota; a chave vai junto para conferência
+    expect(response.body.accessKey).toMatch(/^\d{44}$/);
   });
 
   it('recusa corpo que não é JSON', async () => {

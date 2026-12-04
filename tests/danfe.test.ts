@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { code128Widths, encodeCode128C } from '../src/danfe/barcode';
-import { renderDanfe } from '../src/danfe/danfe';
+import PDFDocument from 'pdfkit';
+import { fitText, renderDanfe } from '../src/danfe/danfe';
 import { buildNfe } from '../src/nfe/builder';
 import { Order } from '../src/nfe/order';
 import { NfeRecord } from '../src/store/types';
@@ -42,6 +43,25 @@ describe('código de barras da chave', () => {
   });
 });
 
+describe('texto que não cabe no campo', () => {
+  const doc = new PDFDocument();
+  doc.font('Helvetica').fontSize(7);
+
+  it('mantém o texto que cabe', () => {
+    expect(fitText(doc, 'Cabo USB-C 1 metro', 180)).toBe('Cabo USB-C 1 metro');
+  });
+
+  it('corta com reticências na largura da coluna', () => {
+    const long = 'Suporte articulado de alumínio para monitor de até 32 polegadas com braço a gás e passagem de cabos '.repeat(2).trim();
+    const fitted = fitText(doc, long, 180);
+
+    expect(fitted.endsWith('...')).toBe(true);
+    expect(long.startsWith(fitted.slice(0, -3))).toBe(true);
+    expect(doc.widthOfString(fitted)).toBeLessThanOrEqual(180);
+    expect(doc.widthOfString(fitted)).toBeGreaterThan(150);
+  });
+});
+
 describe('DANFE', () => {
   it('gera um PDF de uma página', async () => {
     const pdf = await renderDanfe(record(sampleOrder()));
@@ -50,6 +70,18 @@ describe('DANFE', () => {
     expect(pdf.subarray(-6).toString()).toContain('%%EOF');
     expect(pageCount(pdf)).toBe(1);
     expect(pdf.length).toBeGreaterThan(2000);
+  });
+
+  it('continua com uma página quando os textos são longos', async () => {
+    const order = sampleOrder((input) => {
+      input.items[0].description = 'Suporte articulado de alumínio para monitor de até 32 polegadas com braço a gás, passagem de cabos e base'.padEnd(120, ' X');
+      input.items[0].code = 'C'.repeat(60);
+      input.issuer.name = 'Empresa Exemplo de Comércio e Distribuição de Acessórios Ltda'.padEnd(60, 'x').slice(0, 60);
+      input.recipient.address.street = 'Avenida dos Testes de Nome Muito Comprido Para Caber no Campo'.padEnd(60, 'x').slice(0, 60);
+      input.recipient.address.district = 'Jardim Modelo das Amostras e dos Exemplos de Bairro Comprido'.padEnd(60, 'x').slice(0, 60);
+    });
+
+    expect(pageCount(await renderDanfe(record(order)))).toBe(1);
   });
 
   it('quebra em mais páginas quando os itens não cabem', async () => {
