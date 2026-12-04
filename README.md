@@ -95,7 +95,7 @@ Respostas de erro do `POST /nfe`:
 |---|---|
 | `400` | Pedido inválido. O campo `errors` lista o que está errado |
 | `422` | Pedido de produção, pagamento que não fecha com o total, XML fora do schema ou nota rejeitada pela SEFAZ (com `cStat` e `xMotivo`) |
-| `502` | Falha de comunicação com a SEFAZ |
+| `502` | Falha de comunicação com a SEFAZ, ou lote recebido sem resultado (`cStat` 103 ou 105). A resposta leva a `accessKey`, porque nesses casos não se sabe se a nota foi autorizada |
 
 ## Como está organizado
 
@@ -137,13 +137,16 @@ A validação usa a libxml2 compilada para WebAssembly (xmllint-wasm), que roda 
 
 ## Decisões e limites
 
-- **Dados fictícios.** O CNPJ 11.222.333/0001-81 do emitente e o 99.999.999/0001-91 do destinatário são fictícios, de faixas usadas em exemplos e testes: só têm dígitos verificadores válidos. As razões sociais, os endereços e a inscrição estadual também são inventados.
+- **Dados fictícios.** O CNPJ 11.222.333/0001-81 do emitente e o 99.999.999/0001-91 do destinatário são números de exemplo: só têm dígitos verificadores válidos. Não foi conferido na Receita se algum deles está atribuído a uma empresa. As razões sociais, os endereços e a inscrição estadual também são inventados.
 - **Certificado de teste.** É autoassinado e não tem validade na ICP-Brasil. Serve para exercitar a assinatura e é recusado por qualquer SEFAZ. Nenhum certificado é versionado.
 - **Produção bloqueada.** O XML sai sempre com `tpAmb=2`, o pedido com `environment: 1` é recusado e o cliente de homologação não envia nota marcada como produção. O nome do destinatário no XML é trocado por "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL", como a SEFAZ exige nesse ambiente. O nome original fica na resposta da API e nos dados adicionais do DANFE.
 - **A validação vem depois da assinatura.** O schema oficial exige o elemento `Signature` dentro de `NFe`, então a ordem é gerar, assinar, validar e enviar.
 - **O modo `homologacao` não foi testado contra a SEFAZ.** Isso exige certificado válido e emitente credenciado, que este projeto não tem. Os testes cobrem a montagem do envelope SOAP e a leitura do retorno com XML de exemplo. A conexão com TLS mútuo está implementada, mas sem prova contra o servidor real.
 - **A SEFAZ simulada confere pouca coisa.** Schema, ambiente, assinatura, CNPJ do certificado e duplicidade (rejeições 225, 252, 297, 213, 204 e 539). As centenas de regras de negócio da SEFAZ real ficaram de fora, e o protocolo devolvido é fictício.
-- **Só envio síncrono.** O lote vai com uma nota e `indSinc=1`. A consulta de recibo (NFeRetAutorizacao4), usada quando a SEFAZ responde de forma assíncrona, não foi implementada.
+- **Valores com casas limitadas.** Quantidade e preço unitário aceitam até 4 casas decimais, e desconto e pagamento até 2, que é o que vai no XML. O valor do item é calculado com inteiros a partir desses números, e meio centavo arredonda para cima.
+- **Consumidor final.** Sem `finalConsumer` no destinatário, quem não tem inscrição estadual sai como consumidor final (`indFinal=1`) e quem tem sai como revenda. O campo existe para o contribuinte que compra para uso próprio.
+- **Sem resposta, a situação da nota fica desconhecida.** Se a SEFAZ não responde a tempo, a nota pode ter sido autorizada do outro lado. A API devolve 502 com a chave de acesso e não guarda nada. A consulta pela chave (NFeConsultaProtocolo4), que resolveria a dúvida, não foi implementada.
+- **Só envio síncrono.** O lote vai com uma nota e `indSinc=1`. A consulta de recibo (NFeRetAutorizacao4), usada quando a SEFAZ responde de forma assíncrona (`cStat` 103 ou 105), não foi implementada: a emissão volta com 502.
 - **Impostos de exemplo.** Toda nota sai como venda de emitente do Simples Nacional: CSOSN 102, PIS e COFINS com CST 49 e valores zerados. Regime normal, ICMS ST, IPI, DIFAL, frete e os grupos da reforma tributária (IBS e CBS) não são tratados.
 - **Sem cancelamento, carta de correção, inutilização e contingência.** O projeto cobre só a autorização.
 - **DANFE simplificado.** Tem os blocos principais, mas não segue todas as medidas do manual de orientação. Faltam o canhoto, os dados do transportador e as faturas.
@@ -157,3 +160,5 @@ npm test
 ```
 
 Os testes rodam sem rede e sem certificado em disco: o certificado é gerado em memória. Cobrem a chave de acesso e o dígito verificador, a geração do XML, a validação XSD (nota válida e inválida), a assinatura (inclusive adulterar o XML e ver a verificação falhar, e uma conferência do digest feita só com o `crypto` do Node), a SEFAZ simulada, o envelope SOAP, a leitura do retorno, o código de barras, o PDF e as rotas.
+
+`npm run typecheck` confere os tipos do código e dos testes.
