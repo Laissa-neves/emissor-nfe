@@ -13,16 +13,37 @@ const PAGE_BOTTOM = 841.89 - MARGIN;
 const ROW = 24;
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const unitPrice = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const quantity = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const dateTime = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}`;
 const zipCode = (value: string) => value.replace(/^(\d{5})(\d{3})$/, '$1-$2');
 const addressLine = (a: Address) => `${a.street}, ${a.number}${a.complement ? `, ${a.complement}` : ''}`;
 
+// corta o texto que não cabe na largura, com reticências. Vale para a fonte e o tamanho já definidos no documento
+export function fitText(doc: Doc, text: string, width: number): string {
+  if (doc.widthOfString(text) <= width) return text;
+  let cut = text;
+  while (cut.length > 0 && doc.widthOfString(`${cut}...`) > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}...`;
+}
+
+// escreve em uma linha só, dentro da largura. Texto é cortado com reticências; número, alinhado à direita,
+// não pode perder dígito, então diminui a fonte até caber
+function cell(doc: Doc, text: string, x: number, y: number, width: number, size: number, align: 'left' | 'right' = 'left') {
+  doc.fontSize(size);
+  if (align === 'right') {
+    while (size > 4 && doc.widthOfString(text) > width) doc.fontSize((size -= 0.25));
+    doc.text(text, x + width - doc.widthOfString(text), y, { lineBreak: false });
+  } else {
+    doc.text(fitText(doc, text, width), x, y, { lineBreak: false });
+  }
+}
+
 // caixa com rótulo pequeno em cima e valor embaixo, como nos campos do DANFE
 function field(doc: Doc, x: number, y: number, width: number, label: string, value: string, align: 'left' | 'right' = 'left') {
   doc.lineWidth(0.5).rect(x, y, width, ROW).stroke();
   doc.font('Helvetica').fontSize(5.5).text(label.toUpperCase(), x + 3, y + 3, { width: width - 6, lineBreak: false });
-  doc.font('Helvetica').fontSize(8.5).text(value, x + 3, y + 12, { width: width - 6, align, lineBreak: false, ellipsis: true });
+  cell(doc.font('Helvetica'), value, x + 3, y + 12, width - 6, 8.5, align);
 }
 
 // uma linha de campos; as larguras são frações da largura útil
@@ -69,7 +90,7 @@ function header(doc: Doc, record: NfeRecord, page: number, pages: number): numbe
   const keyWidth = WIDTH - issuerWidth - danfeWidth;
 
   doc.lineWidth(0.5).rect(MARGIN, top, issuerWidth, height).stroke();
-  doc.font('Helvetica-Bold').fontSize(10).text(issuer.name, MARGIN + 6, top + 12, { width: issuerWidth - 12, align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(10).text(issuer.name, MARGIN + 6, top + 12, { width: issuerWidth - 12, height: 26, ellipsis: true, align: 'center' });
   doc.font('Helvetica').fontSize(7.5).text(
     [
       addressLine(issuer.address),
@@ -78,7 +99,7 @@ function header(doc: Doc, record: NfeRecord, page: number, pages: number): numbe
     ].join('\n'),
     MARGIN + 6,
     top + 44,
-    { width: issuerWidth - 12, align: 'center' },
+    { width: issuerWidth - 12, height: 44, ellipsis: true, align: 'center' },
   );
 
   const danfeX = MARGIN + issuerWidth;
@@ -137,11 +158,11 @@ const COLUMNS: { title: string; share: number; align?: 'right' }[] = [
 function tableRow(doc: Doc, y: number, values: string[], bold = false): number {
   const height = 13;
   let x = MARGIN;
-  doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 6 : 7);
+  doc.font(bold ? 'Helvetica-Bold' : 'Helvetica');
   COLUMNS.forEach((column, i) => {
     const width = WIDTH * column.share;
     doc.rect(x, y, width, height).stroke();
-    doc.text(values[i], x + 2, y + 4, { width: width - 4, align: column.align, lineBreak: false, ellipsis: true });
+    cell(doc, values[i], x + 2, y + 4, width - 4, bold ? 6 : 7, column.align);
     x += width;
   });
   return y + height;
@@ -218,7 +239,7 @@ export function renderDanfe(record: NfeRecord): Promise<Buffer> {
       item.cfop,
       item.unit,
       quantity(item.quantity),
-      brl(item.unitPrice),
+      unitPrice(item.unitPrice),
       brl(item.discount),
       brl(item.total),
     ]);
