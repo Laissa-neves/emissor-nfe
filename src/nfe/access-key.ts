@@ -44,12 +44,18 @@ export function isValidAccessKey(key: string): boolean {
   return /^\d{44}$/.test(key) && checkDigit(key.slice(0, 43)) === Number(key[43]);
 }
 
-// o cNF não pode repetir o número da nota
+// a NT 2019.001 proíbe cNF igual ao número da nota, com oito dígitos repetidos ou em sequência
+export function isAllowedCode(code: string, number: number): boolean {
+  if (!/^\d{8}$/.test(code) || Number(code) === number) return false;
+  if (/^(\d)\1{7}$/.test(code)) return false;
+  return !'01234567890123456'.includes(code);
+}
+
 export function randomCode(number: number): string {
   let code: string;
   do {
     code = String(randomInt(0, 100_000_000)).padStart(8, '0');
-  } while (Number(code) === number);
+  } while (!isAllowedCode(code, number));
   return code;
 }
 
