@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json",
     "cert:teste": "tsx scripts/generate-test-certificate.ts"
   },
   "dependencies": {
