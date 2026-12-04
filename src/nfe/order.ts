@@ -11,7 +11,12 @@ export const UF_CODES: Record<string, string> = {
 
 const digits = (value: unknown) => (typeof value === 'string' ? value.replace(/\D/g, '') : value);
 const text = (max: number) => z.string().trim().min(1).max(max);
-const money = z.number().nonnegative().max(999_999_999.99);
+// aceita no máximo `places` casas decimais, que é o que cabe no campo do XML
+const decimals = (places: number) => (value: number) => {
+  const scaled = value * 10 ** places;
+  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+};
+const money = z.number().nonnegative().max(999_999_999.99).refine(decimals(2), 'valor com no máximo 2 casas decimais');
 
 const cnpj = z.preprocess(digits, z.string().refine(isValidCnpj, 'CNPJ inválido'));
 const cpf = z.preprocess(digits, z.string().refine(isValidCpf, 'CPF inválido'));
@@ -44,6 +49,8 @@ const recipient = z
     name: text(60),
     // sem inscrição estadual, o destinatário é tratado como não contribuinte
     stateRegistration: z.preprocess(digits, z.string().regex(/^\d{2,14}$/)).optional(),
+    // sem este campo, quem não tem inscrição estadual é tratado como consumidor final
+    finalConsumer: z.boolean().optional(),
     email: z.string().email().max(60).optional(),
     address,
   })
@@ -57,8 +64,8 @@ const item = z.object({
   cfop: z.string().regex(/^[56]\d{3}$/, 'CFOP de saída com 4 dígitos').optional(),
   gtin: z.string().regex(/^(\d{8}|\d{12,14})$/).optional(),
   unit: text(6),
-  quantity: z.number().positive().max(99_999_999),
-  unitPrice: z.number().positive().max(99_999_999),
+  quantity: z.number().positive().max(99_999_999).refine(decimals(4), 'quantidade com no máximo 4 casas decimais'),
+  unitPrice: z.number().positive().max(99_999_999).refine(decimals(4), 'preço unitário com no máximo 4 casas decimais'),
   discount: money.optional(),
 });
 

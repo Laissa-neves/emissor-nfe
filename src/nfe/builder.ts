@@ -44,7 +44,16 @@ export interface BuildOptions {
   code?: string;
 }
 
-const cents = (value: number) => Math.round((value + Number.EPSILON) * 100);
+// os valores chegam do schema com no máximo 2 casas, então o arredondamento só tira o erro do ponto flutuante
+const cents = (value: number) => Math.round(value * 100);
+const MAX_ITEM_TOTAL = 99_999_999_999_999n;
+
+// vProd em centavos, calculado dos mesmos qCom e vUnCom de 4 casas que vão no XML.
+// A conta é feita com inteiros e arredonda meio centavo para cima
+function itemTotal(quantity: number, unitPrice: number): bigint {
+  const product = BigInt(Math.round(quantity * 10_000)) * BigInt(Math.round(unitPrice * 10_000));
+  return (product + 500_000n) / 1_000_000n;
+}
 const money = (valueInCents: number) => (valueInCents / 100).toFixed(2);
 
 // data e hora no horário de Brasília, no formato da NF-e
@@ -86,17 +95,22 @@ export function buildNfe(order: Order, options: BuildOptions): { xml: string; da
     code,
   });
 
-  const items: NfeItem[] = order.items.map((item) => ({
-    code: item.code,
-    description: item.description,
-    ncm: item.ncm,
-    cfop: item.cfop ?? (sameState ? '5102' : '6102'),
-    unit: item.unit,
-    quantity: item.quantity,
-    unitPrice: item.unitPrice,
-    total: cents(item.quantity * item.unitPrice),
-    discount: cents(item.discount ?? 0),
-  }));
+  const items: NfeItem[] = order.items.map((item) => {
+    const total = itemTotal(item.quantity, item.unitPrice);
+    if (total === 0n) throw new OrderError(`valor do item ${item.code} menor que um centavo`);
+    if (total > MAX_ITEM_TOTAL) throw new OrderError(`valor do item ${item.code} acima do limite da NF-e`);
+    return {
+      code: item.code,
+      description: item.description,
+      ncm: item.ncm,
+      cfop: item.cfop ?? (sameState ? '5102' : '6102'),
+      unit: item.unit,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      total: Number(total),
+      discount: cents(item.discount ?? 0),
+    };
+  });
 
   for (const item of items) {
     if ((item.cfop[0] === '5') !== sameState) {
@@ -133,7 +147,7 @@ export function buildNfe(order: Order, options: BuildOptions): { xml: string; da
     // este projeto só emite em homologação
     tag('tpAmb', '2'),
     tag('finNFe', '1'),
-    tag('indFinal', recipient.stateRegistration ? '0' : '1'),
+    tag('indFinal', (recipient.finalConsumer ?? !recipient.stateRegistration) ? '1' : '0'),
     tag('indPres', '9'),
     tag('indIntermed', '0'),
     tag('procEmi', '0'),
